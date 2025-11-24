@@ -28,7 +28,7 @@ def plot_time_series(
         data_col_names: List[str] | None = None,    # optional column name for single-column data
         line_kw: dict | None = None,                # forwarded to fig.add_trace()
         height_single: int = 250,                   # px for a single chart
-        vertical_spacing=0.15,
+        vertical_spacing=0.05,
         sharex=False,
         same_color=False,
         range_slider=False
@@ -65,9 +65,37 @@ def plot_time_series(
             fig.update_xaxes(rangeslider={'visible': True, "bordercolor": "black", "borderwidth": 1},
                              row=len(cols), col=1, rangeslider_thickness=0.18)
 
-    fig.update_layout(showlegend=False, margin=dict(r=50, l=50))
-    fig.update_xaxes(tickfont=dict(size=utils.GRAPHS_FONT_SIZE))
-    fig.update_yaxes(tickfont=dict(size=utils.GRAPHS_FONT_SIZE))
-    fig.update_xaxes(title_font=dict(size=utils.GRAPHS_FONT_SIZE))
-    fig.update_yaxes(title_font=dict(size=utils.GRAPHS_FONT_SIZE))
+    fig.update_layout(
+        showlegend=False, 
+        margin=dict(r=20, l=20, t=10, b=10) # Tighter margins
+    )
+    fig.update_xaxes(tickfont=dict(size=utils.AXIS_TICK_SIZE)) # 10px
+    fig.update_yaxes(tickfont=dict(size=utils.AXIS_TICK_SIZE)) # 10px
+    fig.update_xaxes(title_font=dict(size=utils.AXIS_TITLE_SIZE)) # 12px
+    fig.update_yaxes(title_font=dict(size=utils.AXIS_TITLE_SIZE)) # 12px
+    return fig
+
+def draw_custom_table(df, height=150):
+    fig = go.Figure(data=[go.Table(
+        header=dict(
+            values=list(df.columns),
+            fill_color='light grey',
+            align='center',
+            font=dict(size=utils.CHART_TITLE_SIZE, weight='bold', color='light grey'),
+            height=36
+        ),
+        cells=dict(
+            values=[df[col] for col in df.columns],
+            fill_color='white',
+            align='center',
+            font=dict(size=utils.AXIS_TITLE_SIZE, color='black'),
+            height=30
+        ))
+    ])
+    
+    # UPDATED: Changed b=0 to b=5 to stop the bottom border from being cut off
+    fig.update_layout(
+        margin=dict(l=0, r=0, t=0, b=5), 
+        height=height
+    )
     return fig

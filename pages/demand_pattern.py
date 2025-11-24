@@ -43,7 +43,7 @@ def demands_page():
     fig.update_yaxes(title_text="Demand (m³/hr)")
     fig.update_layout(
         legend_title_text="",
-        font=dict(size=18, color='black'),
+        font=dict(size=12, color='black'),
         width=300,
         height=450,
         margin=dict(l=80, r=100, t=40, b=60),
@@ -101,7 +101,7 @@ def demands_page():
         )
 
     fig.update_layout(
-        font=dict(size=18, color='black'),
+        font=dict(size=12, color='black'),
         width=300,
         height=500,
         margin=dict(l=80, r=100, t=40, b=60),

@@ -1,7 +1,11 @@
 import streamlit as st
 import base64
 
-GRAPHS_FONT_SIZE = 24
+# --- NEW FONT CONSTANTS (Based on your Offline HTML File) ---
+CHART_TITLE_SIZE = 18  # Matches the CSS "h3" size
+AXIS_TITLE_SIZE = 14   # Matches the CSS ".muted" / Canvas text size
+AXIS_TICK_SIZE = 14    # Matches the JS "ctx.font='12px system-ui'"
+LEGEND_SIZE = 15       # Matches the CSS "label" size used for input labels
 
 
 def custom_button(png_path: str, label: str, button_id: str):
@@ -24,7 +28,7 @@ def custom_button(png_path: str, label: str, button_id: str):
             border: white 2px solid;
             border-radius: 8px;
             text-decoration: none;
-            font-size: 24px;
+            font-size: 16px;          /* UPDATED: Changed from 24px to 16px to match standard buttons */
             cursor: pointer;
             text-align: center;
 

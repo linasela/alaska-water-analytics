@@ -180,10 +180,10 @@ def system_flow_page():
         yaxis_title="Consumption (GPM)",
         yaxis=dict(tickformat=",.0f"),
     )
-    hourly_fig.update_xaxes(tickfont=dict(size=utils.GRAPHS_FONT_SIZE))
-    hourly_fig.update_yaxes(tickfont=dict(size=utils.GRAPHS_FONT_SIZE))
-    hourly_fig.update_xaxes(title_font=dict(size=utils.GRAPHS_FONT_SIZE))
-    hourly_fig.update_yaxes(title_font=dict(size=utils.GRAPHS_FONT_SIZE))
+    hourly_fig.update_xaxes(tickfont=dict(size=utils.AXIS_TICK_SIZE))
+    hourly_fig.update_yaxes(tickfont=dict(size=utils.AXIS_TICK_SIZE))
+    hourly_fig.update_xaxes(title_font=dict(size=utils.AXIS_TITLE_SIZE))
+    hourly_fig.update_yaxes(title_font=dict(size=utils.AXIS_TITLE_SIZE))
     hourly_fig.update_layout(margin=dict(t=5))
     st.plotly_chart(hourly_fig, use_container_width=True)
     #######################################################################################################
@@ -231,6 +231,7 @@ def system_flow_page():
     )
 
     def stats_table_plotly(df, col_width=120):
+
         # Build header + cells
         header_vals = ([df.index.name or "Period"] + list(df.columns))
         cells_vals = [df.index.astype(str).tolist()] + [df[c].tolist() for c in df.columns]
@@ -239,13 +240,15 @@ def system_flow_page():
             columnwidth=[col_width] * len(header_vals),
             header=dict(values=header_vals,
                         align="center",
-                        font=dict(size=16, weight='bold'),
+                        # Header matches recommended 16px Bold
+                        font=dict(size=utils.CHART_TITLE_SIZE, weight='bold'),
                         height=36),
             cells=dict(values=cells_vals,
                        align="center",
                        height=36,
                        format=[None] + [",.2f"] * len(df.columns),
-                       font=dict(size=14))
+                       # Cells match recommended 12px (Table Value)
+                       font=dict(size=utils.AXIS_TITLE_SIZE))
         )])
         # Auto height: ~row_count * row_height + header
         fig.update_layout(margin=dict(l=0, r=0, t=0, b=0),
@@ -281,7 +284,7 @@ def system_flow_page():
         fig.add_trace(
             go.Bar(
                 x=[calendar.month_name[m] for m in pivot_df.index],  # month names
-                y=pivot_df[year],
+                y=values,
                 name=str(year),
                 customdata=np.stack([month_names, np.full(len(values), year)], axis=-1),
                 hovertemplate=hover,
@@ -301,10 +304,11 @@ def system_flow_page():
         yaxis_title="Monthly Consumption<br>(MG)",
         yaxis=dict(tickformat=",.0f")
     )
-    fig.update_xaxes(tickfont=dict(size=utils.GRAPHS_FONT_SIZE))
-    fig.update_yaxes(tickfont=dict(size=utils.GRAPHS_FONT_SIZE))
-    fig.update_xaxes(title_font=dict(size=utils.GRAPHS_FONT_SIZE))
-    fig.update_yaxes(title_font=dict(size=utils.GRAPHS_FONT_SIZE))
+
+    fig.update_xaxes(tickfont=dict(size=utils.AXIS_TICK_SIZE))
+    fig.update_yaxes(tickfont=dict(size=utils.AXIS_TICK_SIZE))
+    fig.update_xaxes(title_font=dict(size=utils.AXIS_TITLE_SIZE))
+    fig.update_yaxes(title_font=dict(size=utils.AXIS_TITLE_SIZE))
     fig.update_layout(margin=dict(t=0))
     st.plotly_chart(fig, use_container_width=True)
 

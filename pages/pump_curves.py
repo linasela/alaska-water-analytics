@@ -51,7 +51,7 @@ def pump_curves_page():
     st.text(" ")
 
     min_d, max_d = df["Date"].min().date(), df["Date"].max().date()
-    date_win = st.slider(r"$\textsf{\Large Select window}$", min_value=min_d, max_value=max_d, value=(min_d, max_d))
+    date_win = st.slider("Select window", min_value=min_d, max_value=max_d, value=(min_d, max_d))
     st.divider()
     mask = (df["Date"] >= pd.Timestamp(date_win[0])) & (df["Date"] <= pd.Timestamp(date_win[1]))
     dfv = df.loc[mask].copy()
@@ -111,17 +111,26 @@ def pump_curves_page():
             orientation="h",  # Set legend orientation to horizontal
             xanchor="center",  # Anchor the legend's horizontal position to its center
             x=0.5,  # Position the legend horizontally at the center of the figure
-            y=-0.4  # Position the legend vertically below the plot area
+            y=-0.2  # Position the legend vertically below the plot area # UPDATED: Changed from -0.4 to -0.15 (brings it much closer)
         )
     )
-    fig.update_layout(margin=dict(l=10, r=10, t=50, b=1))
+    # UPDATED: Increased bottom margin (b=1 -> b=60) to hold the legend
+    # If b is too small, the legend might get cut off at the bottom.
+    fig.update_layout(margin=dict(l=10, r=10, t=50, b=60))
 
-    fig.update_xaxes(tickfont=dict(size=utils.GRAPHS_FONT_SIZE))
-    fig.update_yaxes(tickfont=dict(size=utils.GRAPHS_FONT_SIZE))
-    fig.update_xaxes(title_font=dict(size=utils.GRAPHS_FONT_SIZE))
-    fig.update_yaxes(title_font=dict(size=utils.GRAPHS_FONT_SIZE))
-    fig.update_annotations(font=dict(size=utils.GRAPHS_FONT_SIZE))
+    # Axis Ticks (10px)
+    fig.update_xaxes(tickfont=dict(size=utils.AXIS_TICK_SIZE))
+    fig.update_yaxes(tickfont=dict(size=utils.AXIS_TICK_SIZE))
+
+    # Axis Titles (12px)
+    fig.update_xaxes(title_font=dict(size=utils.AXIS_TITLE_SIZE))
+    fig.update_yaxes(title_font=dict(size=utils.AXIS_TITLE_SIZE))
+
+    # Subplot Titles / Annotations (16px)
+    fig.update_annotations(font=dict(size=utils.CHART_TITLE_SIZE))
+    
     st.plotly_chart(fig, use_container_width=True)
+
 
     st.divider()
 
@@ -146,37 +155,50 @@ def pump_curves_page():
 
         return closest_curve
 
-    st.text("Enter the system flow rate and target system pressure to get an operating pump curve")
+# -------------------------------------------------------------------------
+    # REPLACE THE BLOCK YOU PASTED WITH THIS:
+    # -------------------------------------------------------------------------
 
-    col1, col2, col3, col4 = st.columns([1, 1, 1, 1])
-    with col1:
+
+    # Create a 2-column layout: Left for Inputs, Right for Images
+    col_inputs, col_images = st.columns([1, 1.5], gap="large")
+
+    # --- LEFT COLUMN: Vertical Inputs ---
+    with col_inputs:
+        st.markdown("### **Pump Control Panel**")
+        st.write("Enter the system parameters below to predict the required pump speed cluster.")
+        st.text(" ") 
+
+        # Inputs are stacked vertically here automatically
         q = st.number_input("Flow (GPM)", min_value=0.0, max_value=65.0, value=50.0, key="q_input", step=0.1)
-    with col2:
-        p = st.number_input("Desired System Pressure (PSI)", min_value=0.0, max_value=100.0, value=32.0, key="p_input",
-                            step=0.1)
-    with col3:
+        p = st.number_input("Desired System Pressure (PSI)", min_value=0.0, max_value=100.0, value=32.0, key="p_input", step=0.1)
         l = st.number_input("Tank Level (ft)", min_value=0.0, max_value=22.0, value=20.0, key="l_input", step=0.1)
-    with col4:
+        
+        st.text(" ") 
+        
         try:
             cluster = hard_coded_curves_pred(q, p, l)
             display_label = legend_items[int(cluster)]
-            st.metric("Required Speed Cluster", display_label)
+
+            # UPDATED: Wrap the metric in a container with a border
+            with st.container(border=True):
+                 st.metric("Required Pump Speed Cluster", display_label)
+                 
         except Exception as e:
-            st.error(f"Error in prediction: {e}")
+            st.error(f"Error: {e}")
 
-    st.text(" ")
-    st.text(" ")
-    st.text(" ")
-    st.text(" ")
+    # --- RIGHT COLUMN: Side-by-Side Images ---
+    with col_images:
+        # Load and resize images (Smaller height to match input column)
+        target_height = 250 
+        img1 = Image.open("resources/5_pumps.jpg")
+        img2 = Image.open("resources/6_pump_speed_change.jpg")
+        img1_resized = utils.resize_to_height(img1, target_height)
+        img2_resized = utils.resize_to_height(img2, target_height)
 
-    target_height = 400
-    img1 = Image.open("resources/5_pumps.jpg")
-    img2 = Image.open("resources/6_pump_speed_change.jpg")
-    img1_resized = utils.resize_to_height(img1, target_height)
-    img2_resized = utils.resize_to_height(img2, target_height)
-
-    col1, col2, col3, col4 = st.columns(4)
-    with col2:
-        st.image(img1_resized, caption="System Pumps")
-    with col3:
-        st.image(img2_resized, caption="Speed Control Panel")
+        # Nested columns to put images next to each other
+        i1, i2 = st.columns(2)
+        with i1:
+            st.image(img1_resized, caption="System Pumps", use_container_width=True)
+        with i2:
+            st.image(img2_resized, caption="Speed Control Panel", use_container_width=True)

@@ -14,14 +14,110 @@ pg_main = st.Page(main_page, title="Home")
 pg_raw = st.Page(raw_data_page, title="Raw Data")
 pg_sys_flow = st.Page(system_flow_page, title="System Flow")
 pg_pumps = st.Page(pump_curves_page, title="Pump Curves")
-pg_water_losses = st.Page(water_losses_page, title="Water Losses")
+pg_water_losses = st.Page(water_losses_page, title="Backwash")
 pg_storage = st.Page(storage_page, title="Storage")
 
-# force font size also if theme is changed by users
+# # DELETE the old st.markdown block and USE THIS instead:
+# st.markdown("""
+#     <style>
+#     /* 1. Reset global font size to standard (affects sidebar/body) */
+#     html {
+#         font-size: 16px !important; 
+#     }
+    
+#     /* 2. Force Page Titles (h1) to the recommended 36px */
+#     h1 {
+#         font-size: 36px !important;
+#         font-weight: bold !important;
+#     }
+#     </style>
+#     """, unsafe_allow_html=True)
+
+################################################
+# Custom CSS for Lato Font and Layout Adjustments
+################################################
+# st.markdown("""
+#     <style>
+#     /* 1. Import Lato from Google Fonts */
+#     @import url('https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap');
+
+#     /* 2. Apply Lato to the entire app */
+#     html, body, [class*="css"] {
+#         font-family: 'Lato', sans-serif;
+#     }
+
+#     /* 3. Reset global size to standard 16px (instead of the old 24px) */
+#     html {
+#         font-size: 16px !important; 
+#     }
+    
+#     /* 4. Set Headers to Recommended 36px */
+#     h1 {
+#         font-size: 36px !important;
+#         font-weight: bold !important;
+#     }
+
+#     /* 5. Reduce top padding of the main container (Reduces white space at top of page) */
+#     .block-container {
+#         padding-top: 1rem;
+#         padding-bottom: 1rem;
+#     }
+    
+#     /* 6. Remove extra space around Plotly charts */
+#     .stPlotlyChart {
+#         margin-bottom: -10px;
+#     }
+#     </style>
+#     """, unsafe_allow_html=True)
+
+
+# FINAL CSS USED
 st.markdown("""
     <style>
+    /* 1. Import Lato */
+    @import url('https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap');
+
+    /* 2. Apply Lato */
+    html, body, [class*="css"] {
+        font-family: 'Lato', sans-serif;
+    }
+
+    /* 3. Global Text Size (Standard 16px) */
     html {
-        font-size: 24px !important;
+        font-size: 16px !important; 
+    }
+    
+    /* 4. Page Titles (36px) */
+    h1 {
+        font-size: 36px !important;
+        font-weight: bold !important;
+        /* Keep tight, but let the container handle the top spacing */
+        padding-top: 0px !important;
+        margin-top: 0px !important; 
+    }
+    
+    /* 5. Horizontal Divider (The Line) */
+    /* Increased from 0.5rem to 2rem to give some breathing room */
+    hr {
+        margin-top: 2rem !important;
+        margin-bottom: 1rem !important;
+    }
+
+    /* 6. Main Container Padding */
+    /* Increased from 1rem to 3rem so the Main Title isn't cut off at the top */
+    .block-container {
+        padding-top: 3rem;
+        padding-bottom: 1rem;
+    }
+    
+    /* 7. Plotly Chart Spacing */
+    .stPlotlyChart {
+        margin-bottom: -10px;
+    }
+            
+    /* Force Streamlit Metric Values (The Big Numbers) to 36px */
+    [data-testid="stMetricValue"] {
+        font-size: 30px !important;
     }
     </style>
     """, unsafe_allow_html=True)

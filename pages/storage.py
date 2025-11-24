@@ -16,7 +16,7 @@ def storage_page():
     data["Date"] = data.index
     data["Date"] = pd.to_datetime(data["Date"])
     min_d, max_d = data["Date"].min().date(), data["Date"].max().date()
-    date_win = st.slider(r"$\textsf{\Large Select window}$", min_value=min_d, max_value=max_d, value=(min_d, max_d))
+    date_win = st.slider("Select window", min_value=min_d, max_value=max_d, value=(min_d, max_d))
     st.divider()
     mask = (data["Date"] >= pd.Timestamp(date_win[0])) & (data["Date"] <= pd.Timestamp(date_win[1]))
     filtered_data = data.loc[mask].copy()
@@ -55,32 +55,34 @@ def storage_page():
             x0=row.x0, x1=row.x1,
             xref="x",
             y0=0, y1=1,
-            yref="paper",  # 0–1 = full vertical span
-            fillcolor="white",  # translucent red
+            yref="paper",
+            fillcolor="grey",   # CHANGED: 'white' -> 'grey' (visible on light background)
             line_width=0,
-            opacity=0.2,
+            opacity=0.2,        # Keeps it subtle
             layer="below"
         )
 
+    # UPDATED: Replaced hardcoded 16/14 with proper utils constants
     fig.update_xaxes(
         title_text="Time",
-        title_font_size=16,
-        tickfont_size=14,
+        title_font=dict(size=utils.AXIS_TITLE_SIZE), # 12px
+        tickfont=dict(size=utils.AXIS_TICK_SIZE),    # 10px
     )
     fig.update_yaxes(
         title_text="Water Level (ft)",
-        title_font_size=16,
-        tickfont_size=16,
+        title_font=dict(size=utils.AXIS_TITLE_SIZE), # 12px
+        tickfont=dict(size=utils.AXIS_TICK_SIZE),    # 10px
     )
 
     fig.update_layout(
-        hovermode="x unified"
+        hovermode="x unified",
+        margin=dict(t=10, b=10, l=10, r=10) # Add this!
     )
 
-    fig.update_xaxes(tickfont=dict(size=utils.GRAPHS_FONT_SIZE))
-    fig.update_yaxes(tickfont=dict(size=utils.GRAPHS_FONT_SIZE))
-    fig.update_xaxes(title_font=dict(size=utils.GRAPHS_FONT_SIZE))
-    fig.update_yaxes(title_font=dict(size=utils.GRAPHS_FONT_SIZE))
+    fig.update_xaxes(tickfont=dict(size=utils.AXIS_TICK_SIZE))   # 10px
+    fig.update_yaxes(tickfont=dict(size=utils.AXIS_TICK_SIZE))   # 10px
+    fig.update_xaxes(title_font=dict(size=utils.AXIS_TITLE_SIZE)) # 12px
+    fig.update_yaxes(title_font=dict(size=utils.AXIS_TITLE_SIZE)) # 12px
     st.plotly_chart(fig)
 
     def compute_metrics(df):
@@ -105,34 +107,20 @@ def storage_page():
     rel1, res1, vul1 = compute_metrics(data)
     rel2, res2, vul2 = compute_metrics(filtered_data)
 
-    col1, col2 = st.columns(2)
-    with col1:
-        st.markdown("""<span style=' font-size: 20px; margin-top: 0;'>Complete Dataset Metrics</span>""",
-                    unsafe_allow_html=True)
-        all_data_col1, all_data_col2, all_data_col3, sp = st.columns(4)  # Organizes metrics horizontally
-        with all_data_col1:
-            st.metric("Reliability", f"{rel1:.3f}")
-        with all_data_col2:
-            st.metric("Resilience", f"{res1:.3f}")
-        with all_data_col3:
-            st.metric("Vulnerability", f"{vul1:.3f}")
+    # Create a comparison DataFrame
+    comparison_df = pd.DataFrame({
+        "Dataset": ["Complete Dataset", "Filtered Window"],
+        "Reliability": [f"{rel1:.3f}", f"{rel2:.3f}"],
+        "Resilience": [f"{res1:.3f}", f"{res2:.3f}"],
+        "Vulnerability": [f"{vul1:.3f}", f"{vul2:.3f}"]
+    })
 
-    with (col2):
-        st.markdown("""<span style=' font-size: 20px; margin-top: 0;'>Filtered Dataset Metrics</span>""",
-                    unsafe_allow_html=True)
-        filtered_data_col1, filtered_data_col2, filtered_data_col3, sp = st.columns(4)  # Organizes metrics horizontally
-        with filtered_data_col1:
-            delta = round((rel2 - rel1) / rel1, 3)
-            delta = f"{delta:.2%}" if delta != 0.0 else None
-            st.metric("Reliability", f"{rel2:.3f}", delta=delta)
-        with filtered_data_col2:
-            delta = round((res2 - res1) / res1, 3)
-            delta = f"{delta:.2%}" if delta != 0.0 else None
-            st.metric("Resilience", f"{res2:.3f}", delta=delta, delta_color="inverse")
-        with filtered_data_col3:
-            delta = round((vul2 - vul1) / vul1, 3)
-            delta = f"{delta:.2%}" if delta != 0.0 else None
-            st.metric("Vulnerability", f"{vul2:.3f}", delta=delta, delta_color="inverse")
+    st.text(" ")
+    st.markdown("**Metrics Comparison**")
+    
+    # Draw the table
+    fig_table = graph_utils.draw_custom_table(comparison_df, height=120)
+    st.plotly_chart(fig_table, use_container_width=True)
 
 
 def compute_reliability(deficits: pd.Series) -> float:

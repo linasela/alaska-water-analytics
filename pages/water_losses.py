@@ -1,7 +1,7 @@
 import pandas as pd
 import streamlit as st
 import plotly.graph_objects as go
-
+import graph_utils
 import utils
 
 ORANGE = "#bf5700"
@@ -16,7 +16,7 @@ def water_losses_page():
     df["Date"] = df["timestamp"]
     df["Date"] = pd.to_datetime(df["Date"])
     min_d, max_d = df["Date"].min().date(), df["Date"].max().date()
-    date_win = st.slider(r"$\textsf{\Large Select window}$", min_value=min_d, max_value=max_d, value=(min_d, max_d))
+    date_win = st.slider("Select window", min_value=min_d, max_value=max_d, value=(min_d, max_d))
     st.divider()
     mask = (df["Date"] >= pd.Timestamp(date_win[0])) & (df["Date"] <= pd.Timestamp(date_win[1]))
     df = df.loc[mask].copy()
@@ -25,21 +25,22 @@ def water_losses_page():
     df["timestamp"] = pd.to_datetime(df["timestamp"])
     df["paired_timestamp"] = pd.to_datetime(df["paired_timestamp"])
 
-    df["volume_ft3"] = df["volume_m3"] * 35.3147  # m3 to ft3
+    # df["volume_ft3"] = df["volume_m3"] * 35.3147  # m3 to ft3
+    df["volume_gal"] = df["volume_m3"] * 264.172  # m3 to Gallons
 
     events = df[df["data_type"] == "backwash_event"].copy()
     process = df[df["data_type"] == "process_duration"].copy()
 
     # Build lists of (start, end, volume) pairs
     event_pairs = events[events["event_type"] == "backwash_event_start"][[
-        "timestamp", "paired_timestamp", "volume_ft3"
+        "timestamp", "paired_timestamp", "volume_gal" # Changed to volume_gal
     ]]
     duration_pairs = process[process["event_type"] == "process_start"][[
         "timestamp", "paired_timestamp"
     ]]
 
     # For a neat y-axis limit
-    y_max = 1.0 * event_pairs["volume_ft3"].max()
+    y_max = 1.0 * event_pairs["volume_gal"].max()
 
     fig = go.Figure()
     # ---------------- Phase 1 : grey background spans ----------------------------
@@ -127,7 +128,7 @@ def water_losses_page():
                 "<b>Phase 2 : Backwash Event</b><br>"
                 "Start : %{customdata[0]|%Y-%m-%d %H:%M}<br>"
                 "End   : %{customdata[1]|%Y-%m-%d %H:%M}<br>"
-                "Volume: %{customdata[2]:.2f} m³"
+                "Volume: %{customdata[2]:.2f} Gallons"
                 "</span>"
                 "<extra></extra>"
             ),
@@ -151,10 +152,10 @@ def water_losses_page():
     ))
 
     fig.update_yaxes(
-        title_text="Backwash Volume (ft³)",
-        title_font_size=16,
+        title_text="Backwash Volume (Gallons)",
+        title_font_size=utils.AXIS_TITLE_SIZE,
         range=[0, y_max],
-        tickfont_size=16,
+        tickfont_size=utils.AXIS_TITLE_SIZE,
     )
 
     fig.update_xaxes(
@@ -172,30 +173,50 @@ def water_losses_page():
             xanchor="left", x=0,
             font=dict(size=14)
         ),
-        margin=dict(l=80, r=40, t=80, b=60),
+        margin=dict(l=50, r=20, t=30, b=20),
         hovermode="x",
         yaxis=dict(showgrid=False)
     )
 
-    fig.update_xaxes(tickfont=dict(size=utils.GRAPHS_FONT_SIZE))
-    fig.update_yaxes(tickfont=dict(size=utils.GRAPHS_FONT_SIZE))
-    fig.update_xaxes(title_font=dict(size=utils.GRAPHS_FONT_SIZE))
-    fig.update_yaxes(title_font=dict(size=utils.GRAPHS_FONT_SIZE))
+    fig.update_xaxes(tickfont=dict(size=utils.AXIS_TICK_SIZE))
+    fig.update_yaxes(tickfont=dict(size=utils.AXIS_TICK_SIZE))
+    fig.update_xaxes(title_font=dict(size=utils.AXIS_TITLE_SIZE))
+    fig.update_yaxes(title_font=dict(size=utils.AXIS_TITLE_SIZE))
     st.plotly_chart(fig, use_container_width=True)
 
+
     # ---------------- Compute metrics -------------------------------------------
-    df["timestamp"] = pd.to_datetime(df["timestamp"])
-    df["paired_timestamp"] = pd.to_datetime(df["paired_timestamp"])
+    # (Make sure you have the volume_gal calculation lines we added earlier up here)
+    
+    st.text(" ")
+    st.markdown("### **Summary Statistics**")
+    
+    # Create 3 columns for the cards
+    col1, col2, col3 = st.columns(3)
 
-    events = (df.query("data_type == 'backwash_event' and event_type == 'backwash_event_start'").copy())
-
-    # duration per event (minutes)
-    events["duration_min"] = (events["paired_timestamp"] - events["timestamp"]).dt.total_seconds() / 60
-    col1, col2, col3, spacer = st.columns([1, 1, 1, 3])
+    # Card 1: Backwash Events
     with col1:
-        st.metric("Backwash events", f"{int(len(events))}")
-    with col2:
-        st.metric("Total volume", f"{events['volume_ft3'].sum():.1f} ft³")
-    with col3:
-        st.metric("Average event volume", f"{events['volume_ft3'].mean():.1f} ft³")
+        with st.container(border=True):
+            st.metric(
+                label="Backwash Events",
+                value=f"{int(len(events))}"
+            )
 
+    # Card 2: Total Volume
+    with col2:
+        with st.container(border=True):
+            st.metric(
+                label="Total Volume",
+                value=f"{events['volume_gal'].sum():,.0f} gal"
+            )
+
+    # Card 3: Average Event Volume
+    with col3:
+        with st.container(border=True):
+            st.metric(
+                label="Avg Event Volume",
+                value=f"{events['volume_gal'].mean():,.0f} gal"
+            )
+
+    # FORCE BREATHING SPACE at the bottom
+    st.markdown("<div style='height: 50px;'></div>", unsafe_allow_html=True)

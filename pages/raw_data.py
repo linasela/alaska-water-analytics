@@ -23,7 +23,7 @@ def raw_data_page():
     data["Date"] = data.index
     data["Date"] = pd.to_datetime(data["Date"])
     min_d, max_d = data["Date"].min().date(), data["Date"].max().date()
-    date_win = st.slider(r"$\textsf{\Large Select window}$", min_value=min_d, max_value=max_d, value=(min_d, max_d))
+    date_win = st.slider("Select window", min_value=min_d, max_value=max_d, value=(min_d, max_d))
     st.divider()
     mask = (data["Date"] >= pd.Timestamp(date_win[0])) & (data["Date"] <= pd.Timestamp(date_win[1]))
     filtered_data = data.loc[mask].copy().drop(columns=["Date"])
@@ -42,7 +42,7 @@ def raw_data_page():
     fig = graph_utils.plot_time_series(
         data=filtered_data,
         height_single=300,
-        vertical_spacing=0.08,
+        vertical_spacing=0.05,
         line_kw=dict(line_width=1.6))
 
     # customized the y limits of the last plot - artifically ignore outlier
@@ -50,8 +50,7 @@ def raw_data_page():
     fig.update_layout(margin=dict(t=0))
     st.plotly_chart(fig)
 
-    st.text(" ")
-    st.text(" ")
+
     st.divider()
 
     target_height = 250
