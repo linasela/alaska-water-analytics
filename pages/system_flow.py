@@ -90,6 +90,7 @@ def system_flow_page():
     aligned = {}
     hourly_fig = go.Figure()
     sys_flow_series = data[DEMAND_COL].astype(float)
+    
     if freq_label == "Daily":
         x_hours = list(range(24))
         for i, p in enumerate(selected_periods):
@@ -105,6 +106,8 @@ def system_flow_page():
                 )
             )
             aligned[label] = hourly_ser
+        # UPDATED: Explicit title
+        hourly_fig.update_xaxes(title="Hour of the day")
 
     if freq_label == "Weekly":
         # Normalize each selected week to an "hour of week" axis: 0..167
@@ -124,8 +127,11 @@ def system_flow_page():
                 )
             )
             aligned[p] = hourly_ser
-
-        hourly_fig.update_xaxes(title="Hour of week (0–167)")
+        
+        # UPDATED: X-axis shows Day of Week instead of Hours
+        tick_vals = [i * 24 for i in range(7)]
+        tick_text = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        hourly_fig.update_xaxes(title="Day of the week", tickvals=tick_vals, ticktext=tick_text)
 
     elif freq_label == "Monthly":
         # Normalize each selected month to an "hour of month" axis: 0..(31*24-1)
@@ -150,8 +156,12 @@ def system_flow_page():
                 )
             )
             aligned[p] = hourly_ser
-
-        hourly_fig.update_xaxes(title="Hour of month (0–744)")
+            
+        # UPDATED: X-axis shows Day of Month (every 5 days)
+        days = [1, 5, 10, 15, 20, 25, 30]
+        tick_vals = [(d - 1) * 24 for d in days]
+        tick_text = [str(d) for d in days]
+        hourly_fig.update_xaxes(title="Day of the month", tickvals=tick_vals, ticktext=tick_text)
 
     elif freq_label == "Annually":
         # Normalize each selected year to an "hour of year" axis: 0..(365*24-1)
@@ -173,46 +183,35 @@ def system_flow_page():
                 )
             )
             aligned[p] = hourly_ser
-
-        hourly_fig.update_xaxes(title="Hour of year (0–8759)")
+        
+        # UPDATED: X-axis shows Month Name
+        months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        days_in_month = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        # Cumulative hours at the start of each month
+        tick_vals = np.cumsum([0] + days_in_month[:-1]) * 24
+        hourly_fig.update_xaxes(title="Month of the year", tickvals=tick_vals, ticktext=months)
 
     hourly_fig.update_layout(
         yaxis_title="Consumption (GPM)",
         yaxis=dict(tickformat=",.0f"),
     )
+    # Apply global font sizes
     hourly_fig.update_xaxes(tickfont=dict(size=utils.AXIS_TICK_SIZE))
     hourly_fig.update_yaxes(tickfont=dict(size=utils.AXIS_TICK_SIZE))
     hourly_fig.update_xaxes(title_font=dict(size=utils.AXIS_TITLE_SIZE))
     hourly_fig.update_yaxes(title_font=dict(size=utils.AXIS_TITLE_SIZE))
     hourly_fig.update_layout(margin=dict(t=5))
     st.plotly_chart(hourly_fig, use_container_width=True)
-    #######################################################################################################
-    # aggregated plot - keep for optional future use
-    # st.text(" ")
-    # st.subheader("Aggregated Data", )
-    # fig = go.Figure()
-    # for label, ser in aligned.items():
-    #     fig.add_trace(go.Scatter(x=x_domain, y=ser.reindex(x_domain).values, mode="lines+markers", name=label))
-    # fig.update_layout(
-    #     yaxis_title="Consumption (GPM)",
-    #     yaxis=dict(tickformat=",.0f")
-    # )
-    # fig.update_xaxes(tickfont=dict(size=utils.GRAPHS_FONT_SIZE))
-    # fig.update_yaxes(tickfont=dict(size=utils.GRAPHS_FONT_SIZE))
-    # fig.update_xaxes(title_font=dict(size=utils.GRAPHS_FONT_SIZE))
-    # fig.update_yaxes(title_font=dict(size=utils.GRAPHS_FONT_SIZE))
-    # fig.update_layout(margin=dict(t=0))
-    # st.plotly_chart(fig, use_container_width=True)
-    #######################################################################################################
 
     # Add Statistics table
     def summarize_period(ser: pd.Series) -> pd.Series:
         s = ser.dropna()
         return pd.Series({
-            "Average": s.mean(),
-            "Min": s.min(),
-            "Max": s.max(),
-            "Total": s.sum(),
+            "Average (GPM)": s.mean(),
+            "Min (GPM)": s.min(),
+            "Max (GPM)": s.max(),
+            # UPDATED: Convert Flow (GPM) * Time (60 min) = Volume (Gallons)
+            "Total (Gal)": s.sum() * 60.0,
         })
     # Rows = selected periods (labels), Columns = stats
     stats_df = pd.DataFrame({label: summarize_period(ser) for label, ser in aligned.items()}).T
@@ -277,7 +276,8 @@ def system_flow_page():
 
         hover = (
             f"<span style='color:{color};'>"
-            "%{customdata[0]} %{customdata[1]}: %{y:,.0f} GPM"
+            # UPDATED: Changed 'GPM' to 'MG' and added decimal places (.2f)
+            "%{customdata[0]} %{customdata[1]}: %{y:,.2f} MG"
             "</span><extra></extra>"
         )
 

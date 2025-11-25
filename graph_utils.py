@@ -76,26 +76,33 @@ def plot_time_series(
     return fig
 
 def draw_custom_table(df, height=150):
+    # Prepare header and cell values
+    header_vals = list(df.columns)
+    cells_vals = [df[col].tolist() for col in df.columns]
+
     fig = go.Figure(data=[go.Table(
         header=dict(
-            values=list(df.columns),
-            fill_color='light grey',
+            values=header_vals,
             align='center',
-            font=dict(size=utils.CHART_TITLE_SIZE, weight='bold', color='light grey'),
+            # REMOVED: fill_color='#dbe4eb'
+            # REMOVED: color='black' (Let theme decide text color)
+            font=dict(size=utils.CHART_TITLE_SIZE, weight='bold'), 
             height=36
         ),
         cells=dict(
-            values=[df[col] for col in df.columns],
-            fill_color='white',
+            values=cells_vals,
             align='center',
-            font=dict(size=utils.AXIS_TITLE_SIZE, color='black'),
-            height=30
+            # REMOVED: fill_color='white'
+            # REMOVED: color='black'
+            font=dict(size=utils.AXIS_TITLE_SIZE),
+            height=30,
+            format=[None] * len(df.columns) # Optional: inherit default formatting
         ))
     ])
     
-    # UPDATED: Changed b=0 to b=5 to stop the bottom border from being cut off
+    # Keep the layout margins to prevent cut-off
     fig.update_layout(
-        margin=dict(l=0, r=0, t=0, b=5), 
+        margin=dict(l=0, r=0, t=0, b=5),
         height=height
     )
     return fig

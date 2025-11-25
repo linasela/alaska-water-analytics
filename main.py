@@ -15,7 +15,7 @@ pg_raw = st.Page(raw_data_page, title="Raw Data")
 pg_sys_flow = st.Page(system_flow_page, title="System Flow")
 pg_pumps = st.Page(pump_curves_page, title="Pump Curves")
 pg_water_losses = st.Page(water_losses_page, title="Backwash")
-pg_storage = st.Page(storage_page, title="Storage")
+pg_storage = st.Page(storage_page, title="Tank Storage")
 
 # # DELETE the old st.markdown block and USE THIS instead:
 # st.markdown("""
@@ -117,13 +117,21 @@ st.markdown("""
             
     /* Force Streamlit Metric Values (The Big Numbers) to 36px */
     [data-testid="stMetricValue"] {
-        font-size: 30px !important;
+        font-size: 20px !important;
     }
+            
+    /* Target the caption container AND the text paragraph inside it */
+    [data-testid="stImageCaption"], [data-testid="stImageCaption"] p {
+        font-size: 14px !important;
+        line-height: 1.4 !important; /* Optional: makes multi-line captions cleaner */
+    }
+                    
     </style>
     """, unsafe_allow_html=True)
 
 
-nav = st.navigation([pg_main, pg_raw, pg_sys_flow, pg_pumps, pg_water_losses, storage_page])
+# New code (uses the configured pg_storage object)
+nav = st.navigation([pg_main, pg_raw, pg_sys_flow, pg_pumps, pg_water_losses, pg_storage])
 
 # Track current page in session_state
 if "current_page" not in st.session_state:

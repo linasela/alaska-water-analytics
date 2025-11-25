@@ -9,7 +9,7 @@ GREY = "#c8cacc"
 
 
 def water_losses_page():
-    st.title("Backwash frequency, volume, duration")
+    st.title("Backwash Frequency, Volume, Duration")
 
     df = pd.read_csv("data/backwash_plot_data_comprehensive.csv")
 
@@ -160,12 +160,12 @@ def water_losses_page():
 
     fig.update_xaxes(
         title_text="Date",
-        title_font_size=16,
-        tickfont_size=16,
+        title_font_size=utils.AXIS_TITLE_SIZE,  # Direct replacement: 16 -> 12px variable
+        tickfont_size=utils.AXIS_TICK_SIZE,     # Direct replacement: 16 -> 10px variable
     )
 
     fig.update_layout(
-        font=dict(size=16),
+
         height=500,
         legend=dict(
             orientation="h",

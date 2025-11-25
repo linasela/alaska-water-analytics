@@ -56,15 +56,23 @@ def pump_curves_page():
     mask = (df["Date"] >= pd.Timestamp(date_win[0])) & (df["Date"] <= pd.Timestamp(date_win[1]))
     dfv = df.loc[mask].copy()
 
-    fig = make_subplots(rows=1, cols=2, subplot_titles=("Pump Curve (Q-H)", "System Pressure (PSI)"),
-                        column_widths=[0.65, 0.35])
+    # UPDATED: Changed column_widths to [0.5, 0.5] so the right plot isn't squished
+    fig = make_subplots(
+        rows=1, cols=2, 
+        subplot_titles=("Pump Curve (Q-H)", "System Pressure (PSI)"),
+        column_widths=[0.5, 0.5] 
+    )
     legend_items = {7: 1, 8: 2, 9: 3, 10: 4, 11: 5, 12: 6, 13: 7, 14: 8, 15: 9}
     for i, cl in enumerate(df["cluster"].unique()):
         sub_all = df[df["cluster"] == cl]  # for legend item spanning full series
         sub_view = dfv[dfv["cluster"] == cl]  # respects selected date window
 
-        ts_sub_view = dfv.resample('ME').first()  # respects selected date window
-        ts_sub_view = ts_sub_view[ts_sub_view["cluster"] == cl]
+        # UPDATED: Filter for Weekly data (Thursday at 00:00)
+        # dayofweek: 0=Mon, 1=Tue, 2=Wed, 3=Thu, 4=Fri, 5=Sat, 6=Sun
+        ts_sub_view = sub_view[
+            (sub_view.index.dayofweek == 3) & 
+            (sub_view.index.hour == 0)
+        ]
 
         if sub_all.empty:
             continue
@@ -163,42 +171,48 @@ def pump_curves_page():
     # Create a 2-column layout: Left for Inputs, Right for Images
     col_inputs, col_images = st.columns([1, 1.5], gap="large")
 
-    # --- LEFT COLUMN: Vertical Inputs ---
+    # --- LEFT COLUMN: Vertical Inputs -----
     with col_inputs:
         st.markdown("### **Pump Control Panel**")
-        st.write("Enter the system parameters below to predict the required pump speed cluster.")
+        st.write("Enter the system flow rate, tank level, and target system pressure to get an operating pump curve.")
         st.text(" ") 
 
-        # Inputs are stacked vertically here automatically
+        # 1. Flow (System Flow Rate)
         q = st.number_input("Flow (GPM)", min_value=0.0, max_value=65.0, value=50.0, key="q_input", step=0.1)
-        p = st.number_input("Desired System Pressure (PSI)", min_value=0.0, max_value=100.0, value=32.0, key="p_input", step=0.1)
+        
+        # 2. Level (MOVED UP)
         l = st.number_input("Tank Level (ft)", min_value=0.0, max_value=22.0, value=20.0, key="l_input", step=0.1)
+        
+        # 3. Pressure (MOVED DOWN)
+        p = st.number_input("Desired System Pressure (PSI)", min_value=0.0, max_value=100.0, value=32.0, key="p_input", step=0.1)
         
         st.text(" ") 
         
         try:
+            # Note: The function still needs arguments in the specific order defined in the function: (q, p, l)
             cluster = hard_coded_curves_pred(q, p, l)
             display_label = legend_items[int(cluster)]
-
-            # UPDATED: Wrap the metric in a container with a border
+            
             with st.container(border=True):
-                 st.metric("Required Pump Speed Cluster", display_label)
-                 
+                st.metric("Required Speed Cluster", display_label)
+                
         except Exception as e:
             st.error(f"Error: {e}")
 
     # --- RIGHT COLUMN: Side-by-Side Images ---
     with col_images:
-        # Load and resize images (Smaller height to match input column)
-        target_height = 250 
+    # ... inside the 'with col_images:' block ...
+
         img1 = Image.open("resources/5_pumps.jpg")
         img2 = Image.open("resources/6_pump_speed_change.jpg")
-        img1_resized = utils.resize_to_height(img1, target_height)
-        img2_resized = utils.resize_to_height(img2, target_height)
 
-        # Nested columns to put images next to each other
+        # FIX: Crop both to the exact same aspect ratio (4:3 = 1.33)
+        # This prevents one from being taller than the other
+        img1_fixed = utils.crop_to_aspect_ratio(img1, target_ratio=0.93)
+        img2_fixed = utils.crop_to_aspect_ratio(img2, target_ratio=0.93)
+
         i1, i2 = st.columns(2)
         with i1:
-            st.image(img1_resized, caption="System Pumps", use_container_width=True)
+            st.image(img1_fixed, caption="System Pumps", use_container_width=True)
         with i2:
-            st.image(img2_resized, caption="Speed Control Panel", use_container_width=True)
+            st.image(img2_fixed, caption="Speed Control Panel", use_container_width=True)

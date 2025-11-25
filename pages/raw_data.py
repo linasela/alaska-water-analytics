@@ -31,7 +31,7 @@ def raw_data_page():
     st.text(" ")
     st.markdown("""
         <span style='
-            font-size: 24px;
+            font-size: 20px;
             margin-top: 0; 
         '>
         Timestamps are according to Alaska Standard Time.
@@ -43,7 +43,7 @@ def raw_data_page():
         data=filtered_data,
         height_single=300,
         vertical_spacing=0.05,
-        line_kw=dict(line_width=1.6))
+        line_kw=dict(line_width=2.5))
 
     # customized the y limits of the last plot - artifically ignore outlier
     fig.update_yaxes(range=[0, 100], row=4, col=1)
@@ -51,24 +51,35 @@ def raw_data_page():
     st.plotly_chart(fig)
 
 
+
+
+    st.text(" ")
+    st.text(" ")
     st.divider()
 
-    target_height = 250
+    # Load all images
     img1 = Image.open("resources/1_treated_flow_sensor.jpg")
-    img2 = Image.open("resources/2_demand_sensor.jpg")
+    img2 = Image.open("resources/2_demand_sensor.jpg") # This is "System Flow Meter"
     img3 = Image.open("resources/3_tank_level_sensor.jpg")
     img4 = Image.open("resources/4_pressure_sensor.jpg")
-    img1_resized = utils.resize_to_height(img1, target_height)
-    img2_resized = utils.resize_to_height(img2, target_height)
-    img3_resized = utils.resize_to_height(img3, target_height)
-    img4_resized = utils.resize_to_height(img4, target_height)
 
+    # 1. Calculate the Target Ratio from img2 (System Flow Meter)
+    w, h = img2.size
+    reference_ratio = w / h
+
+    # 2. Crop all other images to match this ratio
+    img1_fixed = utils.crop_to_aspect_ratio(img1, target_ratio=reference_ratio)
+    img2_fixed = img2 # Reference image stays as is
+    img3_fixed = utils.crop_to_aspect_ratio(img3, target_ratio=reference_ratio)
+    img4_fixed = utils.crop_to_aspect_ratio(img4, target_ratio=reference_ratio)
+
+    # 3. Display in equal columns
     col1, col2, col3, col4 = st.columns(4)
     with col1:
-        st.image(img1_resized, caption="Treated Water Flow Rate Meter")
+        st.image(img1_fixed, caption="Treated Water Flow Rate Meter", use_container_width=True)
     with col2:
-        st.image(img2_resized, caption="System Flow Meter")
+        st.image(img2_fixed, caption="System Flow Meter", use_container_width=True)
     with col3:
-        st.image(img3_resized, caption="Tank Water Level Sensor")
+        st.image(img3_fixed, caption="Tank Water Level Sensor", use_container_width=True)
     with col4:
-        st.image(img4_resized, caption="System Pressure Sensor")
+        st.image(img4_fixed, caption="System Pressure Sensor", use_container_width=True)

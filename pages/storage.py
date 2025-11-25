@@ -22,13 +22,28 @@ def storage_page():
     filtered_data = data.loc[mask].copy()
 
     default_threshold = filtered_data["critical_threshold_ft"].iloc[0]
-    threshold = st.number_input(label="Critical Water Level Threshold (ft):", min_value=0.0, value=default_threshold)
+    # threshold = st.number_input(label="Critical Water Level Threshold (ft):", min_value=0.0, value=default_threshold)
+
+
+    # UPDATED: Changed ratio to [1, 3] or [1, 4] to make the box narrower
+    # [1, 3] means the input takes 25% of the width, and empty space takes 75%
+    col_input, col_space = st.columns([1, 4]) 
+    
+    with col_input:
+        threshold = st.number_input(
+            label="Critical Water Level Threshold (ft):", 
+            min_value=0.0, 
+            value=default_threshold,
+            step=0.1
+        )
 
     fig = graph_utils.plot_time_series(
         data=filtered_data,
         data_col_names=["water_level_ft"],
-        line_kw=dict(line_width=1.6))
-
+        line_kw=dict(line_width=2.5))
+    
+    fig.update_traces(line_color=graph_utils.COLORS[1])
+    
     fig.add_hline(
         y=threshold,
         line=dict(color="red", dash="dash"),
@@ -109,9 +124,9 @@ def storage_page():
 
     # Create a comparison DataFrame
     comparison_df = pd.DataFrame({
-        "Dataset": ["Complete Dataset", "Filtered Window"],
+        "Dataset": ["2023-2025 Performance", "Date-Range Performance"],
         "Reliability": [f"{rel1:.3f}", f"{rel2:.3f}"],
-        "Resilience": [f"{res1:.3f}", f"{res2:.3f}"],
+        "Resiliency": [f"{res1:.3f}", f"{res2:.3f}"],
         "Vulnerability": [f"{vul1:.3f}", f"{vul2:.3f}"]
     })
 
