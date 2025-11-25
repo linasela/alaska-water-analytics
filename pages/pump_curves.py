@@ -63,12 +63,19 @@ def pump_curves_page():
         column_widths=[0.5, 0.5] 
     )
     legend_items = {7: 1, 8: 2, 9: 3, 10: 4, 11: 5, 12: 6, 13: 7, 14: 8, 15: 9}
-    for i, cl in enumerate(df["cluster"].unique()):
-        sub_all = df[df["cluster"] == cl]  # for legend item spanning full series
-        sub_view = dfv[dfv["cluster"] == cl]  # respects selected date window
+    
+    # UPDATED: Iterate through clusters in numerical order using sorted().
+    # This ensures the legend is ordered logically (Cluster 1, 2, 3...) 
+    # rather than the random order in which they appear in the data.
+    for i, cl in enumerate(sorted(df["cluster"].unique())):
+        
+        sub_all = df[df["cluster"] == cl]     # Full dataset for this cluster
+        sub_view = dfv[dfv["cluster"] == cl]  # Data within the selected date window
 
-        # UPDATED: Filter for Weekly data (Thursday at 00:00)
-        # dayofweek: 0=Mon, 1=Tue, 2=Wed, 3=Thu, 4=Fri, 5=Sat, 6=Sun
+        # UPDATED: Create a specific snapshot for the Time Series (Right Plot).
+        # We filter for only ONE data point per week to reduce noise and allow discrete comparison.
+        # Criteria: Thursday (dayofweek=3) at Midnight (00:00).
+        # dayofweek mapping: 0=Mon, 1=Tue, 2=Wed, 3=Thu, 4=Fri, 5=Sat, 6=Sun
         ts_sub_view = sub_view[
             (sub_view.index.dayofweek == 3) & 
             (sub_view.index.hour == 0)
@@ -78,31 +85,40 @@ def pump_curves_page():
             continue
 
         color = graph_utils.COLORS[i]
-        llegend_label = f"cluster-{legend_items[int(cl)]}"  # legend group name
+        llegend_label = f"cluster-{legend_items[int(cl)]}" 
+        rank = legend_items[int(cl)] # The display number (1-9) used for sorting
 
-        # left: pump curve
+        # --- LEFT TRACE: Pump Curve (Q-H) ---
+        # UPDATED: Set showlegend=True on this trace.
+        # REASON: This plot uses 'sub_view' (the full dataset for the window), so it is guaranteed
+        # to contain data for all 9 clusters. This ensures the legend is always complete.
         fig.add_trace(
             go.Scatter(
                 x=sub_view["flow_gpm"], y=sub_view["pump_head_ft"],
                 mode="markers",
                 marker=dict(color=color, size=6, line=dict(width=0.2, color="DarkSlateGrey")),
-                name=f"Cluster {legend_items[int(cl)]}",
+                name=f"Cluster {rank}",
                 legendgroup=llegend_label,
-                showlegend=False
+                showlegend=True,  
+                legendrank=rank   # UPDATED: Explicitly force the legend to follow numerical order
             ),
             row=1, col=1
         )
 
-        # Right: time series
+        # --- RIGHT TRACE: Time Series (System Pressure) ---
+        # UPDATED: Set showlegend=False on this trace.
+        # REASON: This plot uses 'ts_sub_view' (the weekly snapshot). Some clusters might not
+        # have occurred on a Thursday at 00:00, so they would be missing from this plot.
+        # Since it shares the same 'legendgroup', toggling the Left Trace in the legend will controls this one too.
         fig.add_trace(
             go.Scatter(
                 x=ts_sub_view["Date"], y=ts_sub_view["pressure_psi"],
                 mode="markers",
                 marker=dict(color=color, size=8, line=dict(width=0.2, color="DarkSlateGrey")),
-                name=f"Cluster {legend_items[int(cl)]}",
+                name=f"Cluster {rank}",
                 legendgroup=llegend_label,
-                showlegend=True,
-                legendrank=legend_items[int(cl)]
+                showlegend=False, 
+                legendrank=rank
             ),
             row=1, col=2,
         )
