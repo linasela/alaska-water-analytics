@@ -3,10 +3,296 @@ import pandas as pd
 import calendar
 import streamlit as st
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 
 import graph_utils
 import utils
 
+## just to make sure
+# ---------------------------------------------------------
+# Drift detection styling
+# ---------------------------------------------------------
+DRIFT_FLOW_COLOR = graph_utils.COLORS[0]
+DRIFT_TREND_COLOR = graph_utils.COLORS[1]
+DRIFT_PREALERT_FILL = "rgba(191, 87, 0, 0.14)"   # light UT-orange tint
+DRIFT_NON_EVENT_FILL = "rgba(200, 202, 204, 0.28)"  # grey
+DRIFT_START_LINE = "#bf5700"
+DRIFT_ALERT_LINE = "#FF6B6B"
+DRIFT_END_LINE = "#7a7a7a"
+
+
+def load_drift_results():
+    """
+    Load drift results from the dashboard data folder.
+    Keep this relative so the dashboard works on any machine.
+    """
+    drift = pd.read_csv("data/real_time_results1.csv")
+    drift["Timestamp"] = pd.to_datetime(drift["Timestamp"])
+    drift = drift.sort_values("Timestamp").reset_index(drop=True)
+
+    bool_cols = ["Is_Over_Zero", "Is_Over_Threshold", "Is_Event"]
+    for col in bool_cols:
+        if col in drift.columns:
+            drift[col] = drift[col].astype(bool)
+
+    return drift
+
+
+def build_drift_intervals(drift: pd.DataFrame) -> list[dict]:
+    """
+    Build interval records from contiguous Is_Over_Threshold runs.
+
+    For each threshold interval:
+      - start_time = first point where Is_Over_Threshold becomes True
+      - end_time   = last point before it returns False
+      - alert_time = first point where Is_Event becomes True inside that interval
+      - event_end  = first timestamp where Is_Event flips back to False after alert
+    """
+    intervals = []
+
+    mask = drift["Is_Over_Threshold"].fillna(False)
+    group_id = (mask != mask.shift(fill_value=False)).cumsum()
+
+    for _, grp in drift.groupby(group_id):
+        if not bool(grp["Is_Over_Threshold"].iloc[0]):
+            continue
+
+        start_time = grp["Timestamp"].iloc[0]
+        end_time = grp["Timestamp"].iloc[-1]
+
+        # Event starts inside this over-threshold run
+        event_rows = drift[
+            (drift["Timestamp"] >= start_time) &
+            (drift["Timestamp"] <= end_time) &
+            (drift["Is_Event"])
+        ]
+
+        if event_rows.empty:
+            intervals.append({
+                "start_time": start_time,
+                "alert_time": None,
+                "event_end": None,
+                "end_time": end_time,
+                "flagged": False,
+            })
+            continue
+
+        alert_time = event_rows["Timestamp"].iloc[0]
+
+        # Find when Is_Event changes from True -> False after alert_time
+        after_alert = drift[drift["Timestamp"] >= alert_time].copy()
+        event_end_rows = after_alert[
+            (~after_alert["Is_Event"]) &
+            (after_alert["Is_Event"].shift(fill_value=False))
+        ]
+
+        if not event_end_rows.empty:
+            event_end = event_end_rows["Timestamp"].iloc[0]
+        else:
+            event_end = drift["Timestamp"].iloc[-1]
+
+        intervals.append({
+            "start_time": start_time,
+            "alert_time": alert_time,
+            "event_end": event_end,
+            "end_time": end_time,
+            "flagged": True,
+        })
+
+    return intervals
+
+
+def make_drift_detection_figure(drift: pd.DataFrame, intervals: list[dict]) -> go.Figure:
+    """
+    Two-panel figure:
+      1) Flow
+      2) Trend
+
+    Overlays are drawn on the upper subplot only.
+    """
+    fig = make_subplots(
+        rows=2,
+        cols=1,
+        shared_xaxes=True,
+        vertical_spacing=0.08,
+        row_heights=[0.62, 0.38],
+    )
+
+    # ---------- Upper subplot: flow ----------
+    fig.add_trace(
+        go.Scatter(
+            x=drift["Timestamp"],
+            y=drift["Flow_Rate"],
+            mode="lines",
+            name="Flow (GPM)",
+            line=dict(color=DRIFT_FLOW_COLOR, width=2.2),
+            hovertemplate="Time: %{x|%Y-%m-%d %H:%M}<br>Flow: %{y:,.2f} GPM<extra></extra>",
+        ),
+        row=1, col=1
+    )
+
+    # ---------- Lower subplot: trend ----------
+    fig.add_trace(
+        go.Scatter(
+            x=drift["Timestamp"],
+            y=drift["Trend"],
+            mode="lines",
+            name="Trend (GPM)",
+            line=dict(color=DRIFT_TREND_COLOR, width=1.8),
+            hovertemplate="Time: %{x|%Y-%m-%d %H:%M}<br>Trend: %{y:.2f} GPM<extra></extra>",
+        ),
+        row=2, col=1
+    )
+    # Optional zero line on trend panel
+    fig.add_hline(
+        y=0,
+        line=dict(color="rgba(80,80,80,0.45)", dash="dash", width=1),
+        row=2, col=1
+    )
+
+    # ---------- Event overlays on top panel ----------
+    for i, item in enumerate(intervals):
+        start_time = item["start_time"]
+        alert_time = item["alert_time"]
+        event_end = item["event_end"]
+        end_time = item["end_time"]
+        flagged = item["flagged"]
+
+        if flagged:
+            # pre-alert shaded region: threshold start -> alert time
+            fig.add_vrect(
+                x0=start_time,
+                x1=alert_time,
+                fillcolor=DRIFT_PREALERT_FILL,
+                opacity=1.0,
+                line_width=0,
+                layer="below",
+                row=1, col=1
+            )
+
+            # start line
+            fig.add_vline(
+                x=start_time,
+                line=dict(color=DRIFT_START_LINE, width=2, dash="dot"),
+                row=1, col=1
+            )
+
+            # alert/event line
+            fig.add_vline(
+                x=alert_time,
+                line=dict(color=DRIFT_ALERT_LINE, width=2, dash="solid"),
+                row=1, col=1
+            )
+
+            # event end line
+            fig.add_vline(
+                x=event_end,
+                line=dict(color=DRIFT_END_LINE, width=2, dash="dash"),
+                row=1, col=1
+            )
+
+        else:
+            # non-event threshold run: grey shading start -> back under threshold
+            fig.add_vrect(
+                x0=start_time,
+                x1=end_time,
+                fillcolor=DRIFT_NON_EVENT_FILL,
+                opacity=1.0,
+                line_width=0,
+                layer="below",
+                row=1, col=1
+            )
+
+            fig.add_vline(
+                x=start_time,
+                line=dict(color=DRIFT_END_LINE, width=2, dash="dot"),
+                row=1, col=1
+            )
+
+    # Dummy legend entries for shapes/markers
+    fig.add_trace(
+        go.Scatter(
+            x=[None], y=[None],
+            mode="lines",
+            line=dict(color=DRIFT_START_LINE, width=2, dash="dot"),
+            name="Start time"
+        ),
+        row=1, col=1
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=[None], y=[None],
+            mode="lines",
+            line=dict(color=DRIFT_ALERT_LINE, width=2, dash="solid"),
+            name="Alert time"
+        ),
+        row=1, col=1
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=[None], y=[None],
+            mode="lines",
+            line=dict(color=DRIFT_END_LINE, width=2, dash="dash"),
+            name="Event clears"
+        ),
+        row=1, col=1
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=[None], y=[None],
+            mode="markers",
+            marker=dict(size=10, color=DRIFT_PREALERT_FILL),
+            name="Pre-alert period"
+        ),
+        row=1, col=1
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=[None], y=[None],
+            mode="markers",
+            marker=dict(size=10, color=DRIFT_NON_EVENT_FILL),
+            name="Non-event case"
+        ),
+        row=1, col=1
+    )
+
+    # Shared styling to match the rest of the dashboard
+    fig.update_yaxes(
+        title_text="Flow (GPM)",
+        title_font=dict(size=utils.AXIS_TITLE_SIZE),
+        tickfont=dict(size=utils.AXIS_TICK_SIZE),
+        row=1, col=1
+    )
+    fig.update_yaxes(
+        title_text="Trend (GPM)",
+        title_font=dict(size=utils.AXIS_TITLE_SIZE),
+        tickfont=dict(size=utils.AXIS_TICK_SIZE),
+        row=2, col=1
+    )
+    fig.update_xaxes(
+        title_text="Time",
+        title_font=dict(size=utils.AXIS_TITLE_SIZE),
+        tickfont=dict(size=utils.AXIS_TICK_SIZE),
+        row=2, col=1
+    )
+
+    fig.update_annotations(font=dict(size=utils.CHART_TITLE_SIZE))
+
+    fig.update_layout(
+        height=700,
+        hovermode="x unified",
+        margin=dict(l=20, r=20, t=50, b=20),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="left",
+            x=0,
+            font=dict(size=utils.AXIS_TITLE_SIZE)
+        )
+    )
+
+    return fig
 
 def system_flow_page():
     st.markdown("""
@@ -311,6 +597,34 @@ def system_flow_page():
     fig.update_yaxes(title_font=dict(size=utils.AXIS_TITLE_SIZE))
     fig.update_layout(margin=dict(t=0))
     st.plotly_chart(fig, use_container_width=True)
+
+
+    st.divider()
+    st.subheader("Drift Detection")
+
+    drift = load_drift_results()
+
+    # Optional date filter for this section only
+    drift["Date"] = drift["Timestamp"].dt.date
+    drift_min = drift["Timestamp"].min().date()
+    drift_max = drift["Timestamp"].max().date()
+
+    drift_window = st.slider(
+        "Select drift detection window",
+        min_value=drift_min,
+        max_value=drift_max,
+        value=(drift_min, drift_max),
+        key="drift_window"
+    )
+
+    drift_filtered = drift[
+        (drift["Timestamp"] >= pd.Timestamp(drift_window[0])) &
+        (drift["Timestamp"] <= pd.Timestamp(drift_window[1]) + pd.Timedelta(days=1) - pd.Timedelta(seconds=1))
+    ].copy()
+
+    intervals = build_drift_intervals(drift_filtered)
+    drift_fig = make_drift_detection_figure(drift_filtered, intervals)
+    st.plotly_chart(drift_fig, use_container_width=True)
 
 
 def build_period_options(idx: pd.DatetimeIndex, mode: str):
